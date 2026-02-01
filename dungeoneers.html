@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>League of Dungeoneers</title>
+<style>
+  /* ── Reset & Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-deep:      #0b0a08;
+    --bg-card:      #13120f;
+    --bg-inset:     #0e0d0b;
+    --border:       #2e2a24;
+    --border-hi:    #4a4238;
+    --text-primary: #ffffff;
+    --text-secondary:#ffffff;
+    --text-muted:   #ffffff;
+    --gold:         #c9a86c;
+    --gold-dim:     #6b5a38;
+    --red:          #b84a3a;
+    --red-dim:      #3d1a16;
+    --blue:         #4a8db7;
+    --blue-dim:     #1a2e3d;
+    --green:        #5aaa6a;
+    --green-dim:    #1e3a24;
+    --amber:        #d49a3e;
+    --amber-dim:    #3d2e16;
+    --purple:       #8a6cc4;
+    --purple-dim:   #2a1f40;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  /* ── Ambient texture overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 30% 20%, rgba(201,168,108,.04) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 80% at 75% 75%, rgba(74,141,183,.03) 0%, transparent 70%);
+  }
+
+  /* ── Page Layout ── */
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 12px 28px 20px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    padding: 6px 0 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .header h1 {
+    font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+    font-weight: 300;
+    font-size: clamp(20px, 4.5vw, 28px);
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--gold);
+    text-shadow: 0 0 30px rgba(201,168,108,.15);
+  }
+  .header .sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: .28em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* ── Top Row: Threat + Morale ── */
+  .top-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  /* ── Card Shell ── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,.35);
+    transition: border-color .2s;
+  }
+  .card:focus-within { border-color: var(--border-hi); }
+
+  /* ── Card Header ── */
+  .card-header {
+    background: linear-gradient(135deg, var(--bg-inset) 0%, var(--bg-card) 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 7px 14px;
+    text-align: center;
+  }
+  .card-header .label {
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+
+  /* Editable hero name in header */
+  .hero-name-input {
+    display: block;
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    text-align: center;
+    padding: 4px 0;
+    outline: none;
+    transition: border-color .2s;
+    caret-color: var(--gold);
+  }
+  .hero-name-input:focus { border-bottom-color: var(--gold-dim); }
+  .hero-name-input::selection { background: rgba(201,168,108,.2); }
+
+  /* ── Threat card specifics ── */
+  .threat-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px 10px;
+  }
+  .threat-bound-input {
+    width: 42px;
+    height: 38px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--gold);
+    font-family: inherit;
+    font-size: 15px;
+    text-align: center;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .threat-bound-input:focus { border-color: var(--gold-dim); }
+  .threat-bound-label {
+    font-size: 9px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    text-align: center;
+    margin-top: 3px;
+  }
+
+  /* ── Lifetap Zone ── (core interaction widget) */
+  .lifetap {
+    position: relative;
+    width: 72px;
+    height: 38px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .lifetap .value {
+    position: relative;
+    z-index: 1;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-primary);
+    pointer-events: none;
+    min-width: 28px;
+    text-align: center;
+    transition: color .15s;
+  }
+  .lifetap .side {
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 20px;
+    color: var(--text-secondary);
+    transition: background .12s, color .12s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lifetap .side:active { background: rgba(255,255,255,.06); color: var(--text-secondary); }
+  .lifetap .side.left  { left: 0; border-right: 1px solid var(--border); }
+  .lifetap .side.right { right: 0; }
+
+  /* Coloured lifetap variants */
+  .lifetap[data-color="red"]    .value { color: var(--red); }
+  .lifetap[data-color="blue"]   .value { color: var(--blue); }
+  .lifetap[data-color="green"]  .value { color: var(--green); }
+  .lifetap[data-color="amber"]  .value { color: var(--amber); }
+  .lifetap[data-color="purple"] .value { color: var(--purple); }
+  .lifetap[data-color="gold"]   .value { color: var(--gold); }
+
+  /* Border glow on lifetap colour */
+  .lifetap[data-color="red"]    { border-color: rgba(184,74,58,.3); }
+  .lifetap[data-color="blue"]   { border-color: rgba(74,141,183,.3); }
+  .lifetap[data-color="green"]  { border-color: rgba(90,170,106,.3); }
+  .lifetap[data-color="amber"]  { border-color: rgba(212,154,62,.3); }
+  .lifetap[data-color="purple"] { border-color: rgba(138,108,196,.3); }
+  .lifetap[data-color="gold"]   { border-color: rgba(201,168,108,.3); }
+
+  /* ── Hero Card Grid ── */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+
+  /* ── Hero Card Inner Layout ── */
+  .hero-inner {
+    display: flex;
+    gap: 0;
+  }
+
+  /* Stat column */
+  .stat-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px 8px 12px;
+    flex-shrink: 0;
+  }
+  .stat-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .stat-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    width: 52px;
+    flex-shrink: 0;
+  }
+
+  /* ── Hero Chit Area ── */
+  .hero-chit {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--border);
+    position: relative;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+  }
+  .hero-chit textarea {
+    flex: 1;
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
+    caret-color: var(--gold);
+  }
+  .hero-chit textarea::placeholder { color: var(--text-muted); }
+
+  /* ── Responsive: single column on narrow ── */
+  @media (max-width: 520px) {
+    .top-row, .hero-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── Tap feedback flash ── */
+  @keyframes tapFlash {
+    0%   { background: rgba(201,168,108,.08); }
+    100% { background: transparent; }
+  }
+  .lifetap.flash { animation: tapFlash .18s ease-out; }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>League of Dungeoneers</h1>
+    <div class="sub">Party Tracker</div>
+  </div>
+
+  <!-- Threat + Morale -->
+  <div class="top-row">
+    <!-- Threat -->
+    <div class="card" id="threatCard">
+      <div class="card-header"><div class="label">Threat Level</div></div>
+      <div class="threat-body">
+        <div>
+          <input class="threat-bound-input" id="threatMin" type="text" inputmode="numeric" value="0" />
+          <div class="threat-bound-label">Min</div>
+        </div>
+        <div class="lifetap" data-color="red" id="threatLifetap">
+          <div class="side left">−</div>
+          <div class="value" id="threatVal">0</div>
+          <div class="side right">+</div>
+        </div>
+        <div>
+          <input class="threat-bound-input" id="threatMax" type="text" inputmode="numeric" value="10" />
+          <div class="threat-bound-label">Max</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Morale -->
+    <div class="card">
+      <div class="card-header"><div class="label">Party Morale</div></div>
+      <div class="threat-body">
+        <div class="lifetap" data-color="green" id="moraleLifetap">
+          <div class="side left">−</div>
+          <div class="value" id="moraleVal">5</div>
+          <div class="side right">+</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hero Cards -->
+  <div class="hero-grid" id="heroGrid"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── State ──────────────────────────────────────────────────────────────────
+  const STAT_DEFS = [
+    { key: 'hp',     label: 'HP',     color: 'red',    default: 10 },
+    { key: 'energy', label: 'Energy', color: 'amber',  default: 1  },
+    { key: 'luck',   label: 'Luck',   color: 'green',  default: 1  },
+    { key: 'sanity', label: 'Sanity', color: 'blue',   default: 8  },
+    { key: 'mana',   label: 'Mana',   color: 'purple', default: 0  },
+  ];
+
+  const state = {
+    threat:    { value: 0, min: 0, max: 10 },
+    morale:    { value: 5 },
+    heroes: [
+      { name: 'Hero 1', hp: 10, energy: 1, luck: 1, sanity: 8, mana: 0, notes: '' },
+      { name: 'Hero 2', hp: 10, energy: 1, luck: 1, sanity: 8, mana: 0, notes: '' },
+      { name: 'Hero 3', hp: 10, energy: 1, luck: 1, sanity: 8, mana: 0, notes: '' },
+      { name: 'Hero 4', hp: 10, energy: 1, luck: 1, sanity: 8, mana: 0, notes: '' },
+    ]
+  };
+
+  // ── Persistence (window.storage when available, else silent no-op) ─────────
+  const STORE_KEY = 'dungeon-party-state';
+  async function save() {
+    try {
+      if (window.storage) await window.storage.set(STORE_KEY, JSON.stringify(state));
+    } catch (e) { /* silent */ }
+  }
+  async function load() {
+    try {
+      if (window.storage) {
+        const result = await window.storage.get(STORE_KEY);
+        if (result && result.value) {
+          const loaded = JSON.parse(result.value);
+          // Merge carefully so new fields survive
+          if (loaded.threat)  Object.assign(state.threat, loaded.threat);
+          if (loaded.morale)  Object.assign(state.morale, loaded.morale);
+          if (loaded.heroes)  loaded.heroes.forEach((h, i) => { if (state.heroes[i]) Object.assign(state.heroes[i], h); });
+        }
+      }
+    } catch (e) { /* key doesn't exist yet */ }
+  }
+
+  // ── Lifetap helper ─────────────────────────────────────────────────────────
+  // Wires up a lifetap element.  getter() → number, setter(n) → void
+  function wireLifetap(el, getter, setter, minVal, maxVal) {
+    const valEl = el.querySelector('.value');
+    const left  = el.querySelector('.side.left');
+    const right = el.querySelector('.side.right');
+
+    function refresh() { valEl.textContent = getter(); }
+
+    left.addEventListener('click', () => {
+      let v = getter() - 1;
+      if (minVal !== undefined && v < minVal) v = minVal;
+      setter(v);
+      refresh();
+      save();
+      el.classList.add('flash');
+      el.addEventListener('animationend', () => el.classList.remove('flash'), { once: true });
+    });
+    right.addEventListener('click', () => {
+      let v = getter() + 1;
+      if (maxVal !== undefined && v > maxVal) v = maxVal;
+      setter(v);
+      refresh();
+      save();
+      el.classList.add('flash');
+      el.addEventListener('animationend', () => el.classList.remove('flash'), { once: true });
+    });
+
+    refresh();
+    return { refresh };
+  }
+
+  // ── Build hero cards ───────────────────────────────────────────────────────
+  function buildHeroCards() {
+    const grid = document.getElementById('heroGrid');
+    grid.innerHTML = '';
+
+    state.heroes.forEach((hero, i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      // Header with editable name
+      card.innerHTML = `
+        <div class="card-header">
+          <input class="hero-name-input" type="text" value="${hero.name}" />
+        </div>
+        <div class="hero-inner">
+          <div class="stat-col"></div>
+          <div class="hero-chit">
+            <textarea placeholder="">${hero.notes || ''}</textarea>
+          </div>
+        </div>`;
+
+      // Wire name input
+      const nameInput = card.querySelector('.hero-name-input');
+      nameInput.addEventListener('input', () => { state.heroes[i].name = nameInput.value; save(); });
+
+      // Wire notes textarea
+      const notesTA = card.querySelector('textarea');
+      notesTA.addEventListener('input', () => { state.heroes[i].notes = notesTA.value; save(); });
+
+      // Build stat lifetaps
+      const statCol = card.querySelector('.stat-col');
+      STAT_DEFS.forEach(def => {
+        const row = document.createElement('div');
+        row.className = 'stat-row';
+        row.innerHTML = `
+          <span class="stat-label">${def.label}</span>
+          <div class="lifetap" data-color="${def.color}">
+            <div class="side left">−</div>
+            <div class="value">${hero[def.key]}</div>
+            <div class="side right">+</div>
+          </div>`;
+        statCol.appendChild(row);
+
+        wireLifetap(
+          row.querySelector('.lifetap'),
+          () => state.heroes[i][def.key],
+          (v) => { state.heroes[i][def.key] = v; }
+        );
+      });
+
+      grid.appendChild(card);
+    });
+  }
+
+  // ── Wire top-row (Threat + Morale) ─────────────────────────────────────────
+  function wireThreatMorale() {
+    // Threat lifetap — respects min/max bounds dynamically
+    const threatLT = wireLifetap(
+      document.getElementById('threatLifetap'),
+      () => state.threat.value,
+      (v) => {
+        const min = Number(document.getElementById('threatMin').value) || 0;
+        const max = Number(document.getElementById('threatMax').value) || 10;
+        state.threat.value = Math.max(min, Math.min(max, v));
+      }
+    );
+
+    // Threat min/max inputs
+    ['threatMin', 'threatMax'].forEach(id => {
+      const input = document.getElementById(id);
+      input.value = state.threat[id === 'threatMin' ? 'min' : 'max'];
+      input.addEventListener('input', () => {
+        const key = id === 'threatMin' ? 'min' : 'max';
+        state.threat[key] = Number(input.value) || 0;
+        // Clamp current value
+        state.threat.value = Math.max(state.threat.min, Math.min(state.threat.max, state.threat.value));
+        threatLT.refresh();
+        save();
+      });
+    });
+
+    // Morale lifetap (no bounds)
+    wireLifetap(
+      document.getElementById('moraleLifetap'),
+      () => state.morale.value,
+      (v) => { state.morale.value = v; }
+    );
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  load().then(() => {
+    wireThreatMorale();
+    buildHeroCards();
+  });
+
+})();
+</script>
+</body>
+</html>
